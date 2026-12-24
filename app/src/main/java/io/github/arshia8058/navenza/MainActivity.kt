@@ -126,7 +126,7 @@ private fun NavenzaRoot(startUrl: String?) {
         var menuOpen by remember { mutableStateOf(false) }
         var blockedCount by remember { mutableLongStateOf(0L) }
         var pendingInstall by remember {
-            mutableStateOf<Pair<WebExtension, GeckoResult<AllowOrDeny>>?>(null)
+            mutableStateOf<Pair<WebExtension, (Boolean) -> Unit>?>(null)
         }
         var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -159,7 +159,12 @@ private fun NavenzaRoot(startUrl: String?) {
                 override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
                     tab.canGoForward = canGoForward
                 }
-                override fun onLocationChange(session: GeckoSession, url: String?) {
+                override fun onLocationChange(
+                    session: GeckoSession,
+                    url: String?,
+                    permissions: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                    hasUserGesture: Boolean
+                ) {
                     if (url != null) {
                         tab.url = url
                         tab.secure = UrlNormalizer.isSecure(url)
@@ -296,19 +301,42 @@ private fun NavenzaRoot(startUrl: String?) {
         LaunchedEffect(Unit) {
             runtime.webExtensionController.setPromptDelegate(
                 object : WebExtensionController.PromptDelegate {
-                    override fun onInstallPrompt(extension: WebExtension): GeckoResult<AllowOrDeny> {
-                        val result = GeckoResult<AllowOrDeny>()
-                        pendingInstall = extension to result
+                    override fun onInstallPromptRequest(
+                        extension: WebExtension,
+                        permissions: Array<String>,
+                        origins: Array<String>,
+                        dataCollectionPermissions: Array<String>
+                    ): GeckoResult<WebExtension.PermissionPromptResponse> {
+                        val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+                        pendingInstall = extension to { allowed ->
+                            result.complete(
+                                WebExtension.PermissionPromptResponse(allowed, false, false)
+                            )
+                        }
                         return result
                     }
                     override fun onUpdatePrompt(
                         extension: WebExtension,
-                        newExtension: WebExtension,
                         newPermissions: Array<String>,
-                        newOrigins: Array<String>
+                        newOrigins: Array<String>,
+                        newDataCollectionPermissions: Array<String>
                     ): GeckoResult<AllowOrDeny> {
                         val result = GeckoResult<AllowOrDeny>()
-                        pendingInstall = newExtension to result
+                        pendingInstall = extension to { allowed ->
+                            result.complete(if (allowed) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
+                        }
+                        return result
+                    }
+                    override fun onOptionalPrompt(
+                        extension: WebExtension,
+                        permissions: Array<String>,
+                        origins: Array<String>,
+                        dataCollectionPermissions: Array<String>
+                    ): GeckoResult<AllowOrDeny> {
+                        val result = GeckoResult<AllowOrDeny>()
+                        pendingInstall = extension to { allowed ->
+                            result.complete(if (allowed) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
+                        }
                         return result
                     }
                 }
@@ -324,7 +352,7 @@ private fun NavenzaRoot(startUrl: String?) {
                             )
                         }
                     },
-                    { error -> toast("Shield init failed: ${error.message}") }
+                    { error -> toast("Shield init failed: ${error?.message}") }
                 )
             if (tabs.isEmpty()) {
                 val restored = if (settings.restoreTabs) {
@@ -349,11 +377,11 @@ private fun NavenzaRoot(startUrl: String?) {
         pendingInstall?.let { (extension, result) ->
             val meta = extension.metaData
             val dangerous = DangerousPermissions.flag(
-                meta.permissions.toList(), meta.origins.toList()
+                meta.requiredPermissions.toList(), meta.requiredOrigins.toList()
             )
             AlertDialog(
                 onDismissRequest = {
-                    result.complete(AllowOrDeny.DENY); pendingInstall = null
+                    result(false); pendingInstall = null
                 },
                 title = { Text("Install ${meta.name ?: extension.id}?") },
                 text = {
@@ -362,9 +390,9 @@ private fun NavenzaRoot(startUrl: String?) {
                         meta.description?.let { Text(it) }
                         Spacer(Modifier.height(8.dp))
                         Text("Permissions", fontWeight = FontWeight.Bold)
-                        Text(meta.permissions.joinToString("\n").ifBlank { "None" })
+                        Text(meta.requiredPermissions.joinToString("\n").ifBlank { "None" })
                         Text("Site access", fontWeight = FontWeight.Bold)
-                        Text(meta.origins.joinToString("\n").ifBlank { "None" })
+                        Text(meta.requiredOrigins.joinToString("\n").ifBlank { "None" })
                         if (dangerous.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -376,12 +404,12 @@ private fun NavenzaRoot(startUrl: String?) {
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        result.complete(AllowOrDeny.ALLOW); pendingInstall = null
+                        result(true); pendingInstall = null
                     }) { Text("Install") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
-                        result.complete(AllowOrDeny.DENY); pendingInstall = null
+                        result(false); pendingInstall = null
                     }) { Text("Cancel") }
                 }
             )
@@ -741,7 +769,7 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
     fun refresh() {
         runtime.webExtensionController.list().accept(
             { list -> extensions = list ?: emptyList() },
-            { error -> toast("Could not list extensions: ${error.message}") }
+            { error -> toast("Could not list extensions: ${error?.message}") }
         )
     }
     LaunchedEffect(Unit) { refresh() }
@@ -796,7 +824,7 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                         runtime.webExtensionController.install(Uri.fromFile(file).toString())
                             .accept(
                                 { toast("Extension installed"); refresh() },
-                                { error -> toast("Install failed: ${error.message}") }
+                                { error -> toast("Install failed: ${error?.message}") }
                             )
                     }) { Text("Install XPI") }
                 }
@@ -828,7 +856,7 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                     if (installUrl.isBlank()) return@Button
                     runtime.webExtensionController.install(installUrl.trim()).accept(
                         { toast("Extension installed"); installUrl = ""; refresh() },
-                        { error -> toast("Install failed: ${error.message}") }
+                        { error -> toast("Install failed: ${error?.message}") }
                     )
                 }) { Text("Install") }
                 OutlinedButton(onClick = {
@@ -863,21 +891,21 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                                     extension, WebExtensionController.EnableSource.USER
                                 )
                                 result.accept({ refresh() },
-                                    { toast("Failed: ${it.message}") })
+                                    { toast("Failed: ${it?.message}") })
                             }
                         )
                     }
                     meta.description?.let { Text(it, color = Muted) }
-                    if (meta.permissions.isNotEmpty()) {
-                        Text("Permissions: ${meta.permissions.joinToString()}",
+                    if (meta.requiredPermissions.isNotEmpty()) {
+                        Text("Permissions: ${meta.requiredPermissions.joinToString()}",
                             fontSize = 13.sp, color = Muted)
                     }
-                    if (meta.origins.isNotEmpty()) {
-                        Text("Site access: ${meta.origins.joinToString()}",
+                    if (meta.requiredOrigins.isNotEmpty()) {
+                        Text("Site access: ${meta.requiredOrigins.joinToString()}",
                             fontSize = 13.sp, color = Muted)
                     }
                     val dangerous = DangerousPermissions.flag(
-                        meta.permissions.toList(), meta.origins.toList()
+                        meta.requiredPermissions.toList(), meta.requiredOrigins.toList()
                     )
                     if (dangerous.isNotEmpty()) {
                         Text("Dangerous: ${dangerous.joinToString()}",
@@ -893,21 +921,21 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                             onCheckedChange = { allowed ->
                                 runtime.webExtensionController
                                     .setAllowedInPrivateBrowsing(extension, allowed)
-                                    .accept({ refresh() }, { toast("Failed: ${it.message}") })
+                                    .accept({ refresh() }, { toast("Failed: ${it?.message}") })
                             }
                         )
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = {
                             runtime.webExtensionController.update(extension).accept(
                                 { toast("Update check finished"); refresh() },
-                                { toast("Update failed: ${it.message}") }
+                                { toast("Update failed: ${it?.message}") }
                             )
                         }) { Text("Update") }
                         if (!extension.isBuiltIn) {
                             TextButton(onClick = {
                                 runtime.webExtensionController.uninstall(extension).accept(
                                     { toast("Extension removed"); refresh() },
-                                    { toast("Remove failed: ${it.message}") }
+                                    { toast("Remove failed: ${it?.message}") }
                                 )
                             }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                         }
@@ -996,7 +1024,7 @@ private fun StoreScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                             if (url == null) toast("No installable file from AMO")
                             else runtime.webExtensionController.install(url).accept(
                                 { toast("${item.name} installed") },
-                                { toast("Install failed: ${it.message}") }
+                                { toast("Install failed: ${it?.message}") }
                             )
                         },
                         enabled = item.downloadUrl != null
@@ -1113,17 +1141,17 @@ private fun PrivacyScreen(
             PrivacyAction("Clear cookies", "Signs you out of websites") {
                 runtime.storageController.clearData(
                     org.mozilla.geckoview.StorageController.ClearFlags.COOKIES
-                ).accept({ toast("Cookies cleared") }, { toast("Failed: ${it.message}") })
+                ).accept({ toast("Cookies cleared") }, { toast("Failed: ${it?.message}") })
             }
             PrivacyAction("Clear site data", "Cookies, DOM storage and caches") {
                 runtime.storageController.clearData(
                     org.mozilla.geckoview.StorageController.ClearFlags.SITE_DATA
-                ).accept({ toast("Site data cleared") }, { toast("Failed: ${it.message}") })
+                ).accept({ toast("Site data cleared") }, { toast("Failed: ${it?.message}") })
             }
             PrivacyAction("Clear everything", "All Gecko site data and permissions") {
                 runtime.storageController.clearData(
                     org.mozilla.geckoview.StorageController.ClearFlags.ALL
-                ).accept({ toast("All site data cleared") }, { toast("Failed: ${it.message}") })
+                ).accept({ toast("All site data cleared") }, { toast("Failed: ${it?.message}") })
                 scope.launch { dao.clearHistory() }
             }
         }

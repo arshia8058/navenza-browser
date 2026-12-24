@@ -4,17 +4,17 @@ plugins {
 }
 android {
     namespace = "io.github.arshia8058.navenza.core"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {
     implementation(project(":common"))
     implementation(libs.androidx.core.ktx)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
+    api(libs.room.runtime)
+    api(libs.room.ktx)
     ksp(libs.room.compiler)
-    implementation(libs.datastore.preferences)
+    api(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.geckoview)
+    api(libs.geckoview)
 }
