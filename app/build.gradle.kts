@@ -4,7 +4,11 @@ plugins {
 }
 android {
     namespace = "io.github.arshia8058.navenza"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId = "io.github.arshia8058.navenza"
         minSdk = 26
