@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Fetch Gradle wrapper jar
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v9.6.0/gradle/wrapper/gradle-wrapper.jar
+          fi
+          chmod +x gradlew
+      - name: Unit tests
+        run: ./gradlew :common:testDebugUnitTest :extensions:testDebugUnitTest --stacktrace
+      - name: Assemble debug APKs
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: List APKs
+        run: find app/build/outputs/apk -name "*.apk" -exec ls -lh {} \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navenza-debug-apks
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
