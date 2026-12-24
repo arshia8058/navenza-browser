@@ -1,6 +1,8 @@
 package io.github.arshia8058.navenza
 
 import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -83,6 +85,7 @@ class TabState(
     var loading by mutableStateOf(false)
     var secure by mutableStateOf(false)
     var session: GeckoSession? = null
+    var lastHistoryUrl: String? = null
     var suspended by mutableStateOf(false)
 }
 
@@ -169,7 +172,8 @@ private fun NavenzaRoot(startUrl: String?) {
                         tab.url = url
                         tab.secure = UrlNormalizer.isSecure(url)
                         if (tab.id == selectedId) addressText = if (url == "about:blank") "" else url
-                        if (!tab.isPrivate && url.startsWith("http")) {
+                        if (!tab.isPrivate && url.startsWith("http") && tab.lastHistoryUrl != url) {
+                            tab.lastHistoryUrl = url
                             scope.launch {
                                 dao.addHistory(
                                     HistoryEntry(url = url, title = tab.title,
@@ -374,6 +378,51 @@ private fun NavenzaRoot(startUrl: String?) {
             }
         }
 
+        // Apply Shield/desktop settings live to existing sessions.
+        LaunchedEffect(settings.shieldLevel, settings.desktopMode) {
+            applyShieldLevel(
+                runtime,
+                runCatching { ProtectionLevel.valueOf(settings.shieldLevel) }
+                    .getOrDefault(ProtectionLevel.STANDARD)
+            )
+            tabs.forEach { tab ->
+                tab.session?.settings?.apply {
+                    setUseTrackingProtection(settings.shieldLevel != ProtectionLevel.OFF.name)
+                    setUserAgentMode(
+                        if (settings.desktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                        else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+                    )
+                    setViewportMode(
+                        if (settings.desktopMode) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+                        else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                    )
+                }
+            }
+        }
+
+        // Low-memory: suspend every inactive session before touching the active tab.
+        DisposableEffect(Unit) {
+            val callbacks = object : ComponentCallbacks2 {
+                override fun onTrimMemory(level: Int) {
+                    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                        tabs.filter { it.id != selectedId && it.session?.isOpen == true }
+                            .forEach { victim ->
+                                victim.session?.setActive(false)
+                                victim.session?.close()
+                                victim.session = null
+                                victim.suspended = true
+                            }
+                    }
+                }
+                override fun onConfigurationChanged(newConfig: Configuration) = Unit
+                @Deprecated("Deprecated in Java")
+                override fun onLowMemory() = onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+            }
+            context.registerComponentCallbacks(callbacks)
+            onDispose { context.unregisterComponentCallbacks(callbacks) }
+        }
+
+
         pendingInstall?.let { (extension, result) ->
             val meta = extension.metaData
             val dangerous = DangerousPermissions.flag(
@@ -558,7 +607,7 @@ private fun NavenzaRoot(startUrl: String?) {
                                     factory = { ctx -> GeckoView(ctx) },
                                     update = { view ->
                                         val session = selected.session
-                                        if (session != null && view.session !== session) {
+                                        if (session != null && session.isOpen && view.session !== session) {
                                             view.releaseSession()
                                             view.setSession(session)
                                         }
