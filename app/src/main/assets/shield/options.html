@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Navenza Shield</title>
+<style>body{font-family:sans-serif;background:#07111f;color:#f4f7fb;padding:24px}input{width:100%;padding:10px}button{margin-top:12px;padding:10px 18px}</style>
+</head><body>
+<h1>Navenza Shield</h1>
+<p id="stats">Loading…</p>
+<label>Whitelist domains (one per line)<textarea id="wl" rows="8" style="width:100%"></textarea></label>
+<button id="save">Save whitelist</button>
+<script>
+async function load(){
+  const s=await browser.storage.local.get(["shieldWhitelist","shieldStats"]);
+  document.getElementById("wl").value=(s.shieldWhitelist||[]).join("\n");
+  const st=s.shieldStats||{};
+  document.getElementById("stats").textContent=
+    "Blocked requests: "+(st.blockedTotal||0)+" · Domain rules: "+(st.ruleCount||0)+
+    " · Last update: "+(st.lastUpdated?new Date(st.lastUpdated).toLocaleString():"never")+
+    (st.lastError?" · Error: "+st.lastError:"");
+}
+document.getElementById("save").onclick=async()=>{
+  const v=document.getElementById("wl").value.split("\n").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  await browser.storage.local.set({shieldWhitelist:v});
+};
+load();
+</script></body></html>
