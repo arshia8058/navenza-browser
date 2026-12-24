@@ -22,7 +22,7 @@ object UrlNormalizer {
     private val ipv4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d{1,5})?([/?#].*)?$")
 
     /** Returns a loadable URL, or a search URL when [input] is not host-like. */
-    fun normalize(input: String, engine: SearchEngine = SearchEngine.DUCKDUCKGO): String {
+    fun normalize(input: String, engine: SearchEngine = SearchEngine.GOOGLE): String {
         val text = input.trim()
         if (text.isEmpty()) return "about:blank"
         if (text.startsWith("about:") || text.startsWith("data:")) return text

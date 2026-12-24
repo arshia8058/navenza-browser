@@ -101,7 +101,7 @@ abstract class NavenzaDatabase : RoomDatabase() {
 private val Context.dataStore by preferencesDataStore(name = "navenza_settings")
 
 data class BrowserSettings(
-    val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
+    val searchEngine: SearchEngine = SearchEngine.GOOGLE,
     val homeUrl: String = "about:blank",
     val desktopMode: Boolean = false,
     val lowRamMode: Boolean = false,
@@ -122,8 +122,8 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<BrowserSettings> = context.dataStore.data.map { prefs ->
         BrowserSettings(
             searchEngine = runCatching {
-                SearchEngine.valueOf(prefs[engineKey] ?: SearchEngine.DUCKDUCKGO.name)
-            }.getOrDefault(SearchEngine.DUCKDUCKGO),
+                SearchEngine.valueOf(prefs[engineKey] ?: SearchEngine.GOOGLE.name)
+            }.getOrDefault(SearchEngine.GOOGLE),
             homeUrl = prefs[homeKey] ?: "about:blank",
             desktopMode = prefs[desktopKey] ?: false,
             lowRamMode = prefs[lowRamKey] ?: false,

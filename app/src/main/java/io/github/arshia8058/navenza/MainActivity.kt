@@ -17,6 +17,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,13 +64,13 @@ import java.util.UUID
 
 class NavenzaApp : Application()
 
-private val Ink = Color(0xFF07111F)
-private val Panel = Color(0xFF0D1B2E)
-private val Teal = Color(0xFF00D6B5)
-private val Violet = Color(0xFF7C5CFF)
-private val Amber = Color(0xFFFFB454)
-private val Cloud = Color(0xFFF4F7FB)
-private val Muted = Color(0xFF9FB0C3)
+private val Ink = Color(0xFF1F1F1F)
+private val Panel = Color(0xFF2B2B2B)
+private val Teal = Color(0xFF8AB4F8)
+private val Violet = Color(0xFF8AB4F8)
+private val Amber = Color(0xFFF9AB78)
+private val Cloud = Color(0xFFE3E3E3)
+private val Muted = Color(0xFF9AA0A6)
 
 enum class Screen { BROWSER, TABS, EXTENSIONS, STORE, SHIELD, PRIVACY, DOWNLOADS, BOOKMARKS, HISTORY, SETTINGS, ABOUT }
 
@@ -136,8 +138,10 @@ private fun NavenzaRoot(startUrl: String?) {
         val selected = tabs.firstOrNull { it.id == selectedId } ?: tabs.firstOrNull()
 
         fun toast(message: String) {
-            statusMessage = message
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                statusMessage = message
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
         }
 
         fun createSession(tab: TabState): GeckoSession {
@@ -405,13 +409,8 @@ private fun NavenzaRoot(startUrl: String?) {
             val callbacks = object : ComponentCallbacks2 {
                 override fun onTrimMemory(level: Int) {
                     if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                        tabs.filter { it.id != selectedId && it.session?.isOpen == true }
-                            .forEach { victim ->
-                                victim.session?.setActive(false)
-                                victim.session?.close()
-                                victim.session = null
-                                victim.suspended = true
-                            }
+                        tabs.filter { it.id != selectedId }
+                            .forEach { it.session?.setActive(false) }
                     }
                 }
                 override fun onConfigurationChanged(newConfig: Configuration) = Unit
@@ -426,7 +425,7 @@ private fun NavenzaRoot(startUrl: String?) {
         pendingInstall?.let { (extension, result) ->
             val meta = extension.metaData
             val dangerous = DangerousPermissions.flag(
-                meta.requiredPermissions.toList(), meta.requiredOrigins.toList()
+                (meta.requiredPermissions?.toList() ?: emptyList()), (meta.requiredOrigins?.toList() ?: emptyList())
             )
             AlertDialog(
                 onDismissRequest = {
@@ -434,14 +433,14 @@ private fun NavenzaRoot(startUrl: String?) {
                 },
                 title = { Text("Install ${meta.name ?: extension.id}?") },
                 text = {
-                    Column {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
                         Text("Version ${meta.version}")
                         meta.description?.let { Text(it) }
                         Spacer(Modifier.height(8.dp))
                         Text("Permissions", fontWeight = FontWeight.Bold)
-                        Text(meta.requiredPermissions.joinToString("\n").ifBlank { "None" })
+                        Text((meta.requiredPermissions?.joinToString("\n") ?: "").ifBlank { "None" })
                         Text("Site access", fontWeight = FontWeight.Bold)
-                        Text(meta.requiredOrigins.joinToString("\n").ifBlank { "None" })
+                        Text((meta.requiredOrigins?.joinToString("\n") ?: "").ifBlank { "None" })
                         if (dangerous.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -780,7 +779,7 @@ private fun TabsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onSelect(tab) },
                     colors = CardDefaults.cardColors(
-                        containerColor = if (tab.id == selectedId) Color(0xFF14324A) else Panel
+                        containerColor = if (tab.id == selectedId) Color(0xFF3C4043) else Panel
                     )
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -945,16 +944,16 @@ private fun ExtensionsScreen(runtime: GeckoRuntime, toast: (String) -> Unit) {
                         )
                     }
                     meta.description?.let { Text(it, color = Muted) }
-                    if (meta.requiredPermissions.isNotEmpty()) {
-                        Text("Permissions: ${meta.requiredPermissions.joinToString()}",
+                    if (!meta.requiredPermissions.isNullOrEmpty()) {
+                        Text("Permissions: ${meta.requiredPermissions?.joinToString()}",
                             fontSize = 13.sp, color = Muted)
                     }
-                    if (meta.requiredOrigins.isNotEmpty()) {
-                        Text("Site access: ${meta.requiredOrigins.joinToString()}",
+                    if (!meta.requiredOrigins.isNullOrEmpty()) {
+                        Text("Site access: ${meta.requiredOrigins?.joinToString()}",
                             fontSize = 13.sp, color = Muted)
                     }
                     val dangerous = DangerousPermissions.flag(
-                        meta.requiredPermissions.toList(), meta.requiredOrigins.toList()
+                        (meta.requiredPermissions?.toList() ?: emptyList()), (meta.requiredOrigins?.toList() ?: emptyList())
                     )
                     if (dangerous.isNotEmpty()) {
                         Text("Dangerous: ${dangerous.joinToString()}",
@@ -1116,7 +1115,7 @@ private fun ShieldScreen(
                 Modifier.fillMaxWidth().clickable { onLevel(level) },
                 colors = CardDefaults.cardColors(
                     containerColor = if (settings.shieldLevel == level.name)
-                        Color(0xFF14324A) else Panel
+                        Color(0xFF3C4043) else Panel
                 )
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
