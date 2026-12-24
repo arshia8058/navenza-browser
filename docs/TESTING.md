@@ -9,8 +9,8 @@ A capability is not complete because code exists. It is complete only when the r
 | 2026-12-24 | Brand candidate web/GitHub collision check | Completed for 15 candidates; preliminary only, not trademark clearance |
 | 2026-12-24 | GeckoView/WebView research | Completed from official Mozilla/Android documentation |
 | 2026-12-24 | Local Gradle run in the development VM | Blocked: Gradle daemon (8.13 and 9.6.0, JDK 17/21) starts but dies on client connection (`Could not receive a message from the daemon`), even for an empty project. Build verification therefore runs in GitHub Actions. |
-| Pending | Gradle unit tests | CI pending |
-| Pending | Debug APK build | Not run yet |
+| 2026-12-24 | Gradle unit tests (`:common`, `:extensions`) | Passed in GitHub Actions Build #6 |
+| 2026-12-24 | Debug APK build (`:app:assembleDebug`, ABI splits + universal) | Passed in GitHub Actions Build #6; artifact `navenza-debug-apks` (663,935,413 bytes for all APKs combined) |
 | Pending | APK installation and first launch | Not run yet |
 | Pending | HTTPS page load | Not run yet |
 | Pending | Extension install/enable/disable/uninstall | Not run yet |
