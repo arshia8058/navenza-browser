@@ -170,7 +170,8 @@ object AmoClient {
             return (0 until results.length()).mapNotNull { i ->
                 val item = results.optJSONObject(i) ?: return@mapNotNull null
                 val current = item.optJSONObject("current_version")
-                val file = current?.optJSONArray("files")?.optJSONObject(0)
+                val file = current?.optJSONObject("file")
+                    ?: current?.optJSONArray("files")?.optJSONObject(0)
                 val name = localized(item.optJSONObject("name"))
                 if (name.isBlank()) return@mapNotNull null
                 StoreExtension(
@@ -185,7 +186,7 @@ object AmoClient {
                     weeklyDownloads = item.optLong("weekly_downloads"),
                     rating = item.optJSONObject("ratings")?.optDouble("average")
                         ?.takeIf { !it.isNaN() },
-                    permissions = current?.optJSONArray("permissions")
+                    permissions = (file?.optJSONArray("permissions") ?: current?.optJSONArray("permissions"))
                         ?.let { arr -> (0 until arr.length()).map { arr.optString(it) } }
                         ?: emptyList()
                 )
