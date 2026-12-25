@@ -1356,6 +1356,119 @@ private fun HistoryScreen(dao: BrowserDao, onOpen: (String) -> Unit) {
     }
 }
 
+
+private const val CURRENT_VERSION = "0.1.1"
+
+private data class UpdateInfo(val version: String, val apkUrl: String, val notes: String)
+
+/** Checks GitHub Releases for a newer Navenza build. */
+private fun fetchLatestUpdate(): UpdateInfo? {
+    val conn = java.net.URL(
+        "https://api.github.com/repos/arshia8058/navenza-browser/releases?per_page=5"
+    ).openConnection() as java.net.HttpURLConnection
+    conn.connectTimeout = 15_000; conn.readTimeout = 20_000
+    conn.setRequestProperty("Accept", "application/vnd.github+json")
+    conn.setRequestProperty("User-Agent", "NavenzaBrowser/$CURRENT_VERSION (Android)")
+    try {
+        if (conn.responseCode !in 200..299) {
+            throw IllegalStateException("GitHub returned HTTP ${conn.responseCode}")
+        }
+        val releases = org.json.JSONArray(conn.inputStream.bufferedReader().readText())
+        for (i in 0 until releases.length()) {
+            val release = releases.optJSONObject(i) ?: continue
+            val tag = release.optString("tag_name").removePrefix("v")
+            val version = tag.substringBefore("-")
+            val assets = release.optJSONArray("assets") ?: continue
+            for (j in 0 until assets.length()) {
+                val asset = assets.optJSONObject(j) ?: continue
+                val name = asset.optString("name")
+                if (name.endsWith(".apk") && name.contains("arm64")) {
+                    return UpdateInfo(
+                        version = version,
+                        apkUrl = asset.optString("browser_download_url"),
+                        notes = release.optString("body")
+                    )
+                }
+            }
+        }
+        return null
+    } finally { conn.disconnect() }
+}
+
+private fun isNewerVersion(candidate: String, current: String): Boolean {
+    val a = candidate.split(".").map { it.toIntOrNull() ?: 0 }
+    val b = current.split(".").map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
+        if (x != y) return x > y
+    }
+    return false
+}
+
+@Composable
+private fun UpdateSection(toast: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("App update", fontWeight = FontWeight.Bold)
+        Text("Current version: $CURRENT_VERSION", color = Muted, fontSize = 13.sp)
+        Button(
+            enabled = !checking,
+            onClick = {
+                checking = true
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { fetchLatestUpdate() } }
+                        .onSuccess { info ->
+                            when {
+                                info == null -> toast("No release found")
+                                isNewerVersion(info.version, CURRENT_VERSION) -> update = info
+                                else -> toast("Navenza is up to date")
+                            }
+                        }
+                        .onFailure { toast("Update check failed: ${it.message}") }
+                    checking = false
+                }
+            }
+        ) { Text(if (checking) "Checking…" else "Check for updates") }
+    }
+    update?.let { info ->
+        AlertDialog(
+            onDismissRequest = { update = null },
+            title = { Text("Update available: ${info.version}") },
+            text = {
+                Text(
+                    info.notes.ifBlank { "A newer Navenza build is available." }
+                        .take(600)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val request = DownloadManager.Request(Uri.parse(info.apkUrl))
+                        .setTitle("Navenza ${info.version}")
+                        .setDescription("Downloading update")
+                        .setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                        )
+                        .setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS,
+                            "navenza-${info.version}-arm64-v8a.apk"
+                        )
+                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE)
+                        as DownloadManager
+                    manager.enqueue(request)
+                    toast("Downloading update; tap the notification to install")
+                    update = null
+                }) { Text("Download & install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { update = null }) { Text("Later") }
+            }
+        )
+    }
+}
+
 @Composable
 private fun SettingsScreen(
     settings: BrowserSettings, store: SettingsStore, toast: (String) -> Unit
@@ -1409,6 +1522,7 @@ private fun SettingsScreen(
                 settings.restoreTabs
             ) { scope.launch { store.setRestoreTabs(it) } }
         }
+        item { UpdateSection(toast) }
     }
 }
 
