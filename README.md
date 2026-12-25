@@ -1,59 +1,56 @@
-# Navenza Browser
+<div dir="rtl">
 
-**Desktop power. Mobile calm.**
+# مرورگر Navenza
 
-Navenza is an independent Android browser built with Kotlin, Jetpack Compose, and Mozilla GeckoView. Its purpose is to bring real WebExtension support, strong built-in tracking/ad protection, and a calm premium interface to Android phones, including low-RAM devices.
+**قدرت دسکتاپ، آرامش موبایل.**
 
-> Status: early development. Features are only described as complete after they build and pass the relevant test. See `docs/TESTING.md` for the current verification record.
+Navenza یک مرورگر مستقل اندرویدی است که با Kotlin، Jetpack Compose و موتور Mozilla GeckoView ساخته شده. هدفش آوردن پشتیبانی واقعی از افزونه‌های WebExtension، محافظت داخلی قوی در برابر تبلیغات و ردیاب‌ها و یک رابط کاربری تمیز و عادی به گوشی‌های اندرویدی است؛ از جمله گوشی‌های کم‌رم.
 
-## Why GeckoView?
+> وضعیت: در حال توسعه اولیه. هر قابلیت فقط وقتی «کامل» معرفی می‌شود که ساخته شده و تست مربوط به آن را گذرانده باشد. سابقه بررسی‌ها در `docs/TESTING.md` ثبت شده است.
 
-Android WebView does not provide a public WebExtensions runtime. GeckoView does: it exposes extension installation, listing, enable/disable, uninstall, update, permission prompts, and private-browsing controls. The trade-off is a larger APK because the browser engine is bundled with the app. Navenza therefore ships ABI-specific APKs for direct downloads and an AAB for store distribution.
+## چرا GeckoView؟
 
-## Planned and in-progress capabilities
+Android WebView هیچ محیط اجرای عمومی برای WebExtension ندارد، اما GeckoView دارد: نصب، فهرست، فعال/غیرفعال‌سازی، حذف و به‌روزرسانی افزونه‌ها، پنجره مجوزها و کنترل حالت خصوصی را در اختیار برنامه می‌گذارد. هزینه این انتخاب، حجم بیشتر APK است چون موتور مرورگر داخل خود اپ قرار می‌گیرد. به همین دلیل Navenza برای دانلود مستقیم، APK جدا برای هر معماری پردازنده (ABI) منتشر می‌کند.
 
-- Real WebExtension installation and management through GeckoView
-- AMO-backed extension store filtered for Android compatibility
-- Navenza Shield: Gecko tracking protection plus a built-in blocking WebExtension
-- Multiple tabs, private tabs, session restoration, and Low RAM tab suspension
-- History, bookmarks, downloads, site permissions, desktop mode, and search-engine choice
-- Persian/RTL-aware interface design with an independent visual identity
-- No account, no advertising SDK, and no remote browsing-history collection
+## قابلیت‌ها
 
-## Build
+- نصب و مدیریت واقعی افزونه‌های WebExtension از طریق GeckoView
+- فروشگاه افزونه متصل به Mozilla Add-ons (AMO) با فیلتر سازگاری اندروید
+- Navenza Shield: محافظت ردیابی Gecko به‌همراه افزونه داخلی مسدودکننده با لیست‌های EasyList، EasyPrivacy، uBlock و AdGuard و فیلتر ظاهری
+- تب‌های متعدد، تب خصوصی، بازیابی نشست و تعلیق تب‌ها در حالت Low RAM
+- تاریخچه، بوکمارک، دانلود، حالت دسکتاپ و انتخاب موتور جستجو (پیش‌فرض: Google)
+- بدون حساب کاربری، بدون SDK تبلیغاتی و بدون ارسال تاریخچه مرور به سرور
 
-Requirements:
+## ساخت پروژه
+
+پیش‌نیازها:
 
 - JDK 17
-- Android SDK platform 36 and build-tools 36
-- Internet access for Gradle/Maven dependencies
+- Android SDK platform 37.2 و build-tools 37
+- دسترسی به اینترنت برای وابستگی‌های Gradle/Maven
+
+</div>
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Release builds require a signing keystore outside the repository:
+<div dir="rtl">
 
-```bash
-NAVENZA_KEYSTORE=/path/to/release.keystore \
-NAVENZA_KEYSTORE_PASSWORD=... \
-NAVENZA_KEY_ALIAS=... \
-NAVENZA_KEY_PASSWORD=... \
-./gradlew assembleRelease bundleRelease
-```
+نسخه Release تستی با کلید Debug امضا می‌شود تا قابل نصب و بهینه باشد؛ برای انتشار نهایی باید keystore اختصاصی خارج از ریپو استفاده شود. هرگز keystore یا رمز امضا را داخل ریپو قرار ندهید.
 
-Never commit a keystore or signing password.
+## مستندات
 
-## Documentation
+- تصمیم برند: `docs/BRAND.md`
+- تحقیق موتور مرورگر: `docs/RESEARCH.md`
+- معماری: `docs/ARCHITECTURE.md`
+- سیاست سازگاری افزونه‌ها: `docs/EXTENSIONS.md`
+- سابقه تست‌ها: `docs/TESTING.md`
 
-- Brand decision: `docs/BRAND.md`
-- Engine research: `docs/RESEARCH.md`
-- Architecture: `docs/ARCHITECTURE.md`
-- Extension compatibility policy: `docs/EXTENSIONS.md`
-- Testing record: `docs/TESTING.md`
+## مجوز
 
-## License
+کد اصلی Navenza تحت مجوز MIT منتشر شده است. GeckoView و سایر اجزای شخص ثالث تحت مجوزهای خودشان باقی می‌مانند. لیست‌های فیلتری که هنگام اجرا دانلود می‌شوند نیز تحت مجوز ناشرانشان هستند و در اپ و مستندات به آن‌ها ارجاع داده شده است.
 
-Navenza's original code is licensed under the MIT License. GeckoView and other third-party components remain under their own licenses. Filter lists downloaded at runtime remain under their publishers' licenses and are attributed in the app and documentation.
+Navenza وابسته به Mozilla، Firefox، Google یا Chrome نیست و از طرف آن‌ها تأیید نشده است.
 
-Navenza is not affiliated with or endorsed by Mozilla, Firefox, Google, or Chrome.
+</div>
