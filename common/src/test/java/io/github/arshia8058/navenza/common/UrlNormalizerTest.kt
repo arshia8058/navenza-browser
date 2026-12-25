@@ -9,7 +9,7 @@ class UrlNormalizerTest {
         assertEquals("https://example.com/path", UrlNormalizer.normalize("example.com/path"))
     }
     @Test fun wordsBecomeSearch() {
-        assertTrue(UrlNormalizer.normalize("hello world").contains("duckduckgo.com"))
+        assertTrue(UrlNormalizer.normalize("hello world").contains("google.com"))
     }
     @Test fun localhostStaysHttp() {
         assertEquals("http://localhost:8080/", UrlNormalizer.normalize("localhost:8080/"))
